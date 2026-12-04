@@ -39,7 +39,8 @@ service cloud.firestore {
           && request.resource.data.role in ['admin', 'editor', 'viewer', 'disabled']
           && request.resource.data.profiles is list && request.resource.data.profiles.size() <= 20)
         || (sogrape() && uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLogin']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLogin', 'name'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120);
       allow delete: if false;
     }
 

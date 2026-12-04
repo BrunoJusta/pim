@@ -104,9 +104,11 @@ describe('utilizadores', () => {
     await assertFails(updateDoc(doc(db('admin'), 'users', 'vi'), { email: 'x@sogrape.pt' }));
     await assertFails(updateDoc(doc(db('ed'), 'users', 'vi'), { role: 'editor' }));
   });
-  it('o próprio só atualiza a última entrada', async () => {
+  it('o próprio só atualiza a última entrada e o nome vindo do login', async () => {
     await assertSucceeds(updateDoc(doc(db('vi'), 'users', 'vi'), { lastLogin: serverTimestamp() }));
-    await assertFails(updateDoc(doc(db('vi'), 'users', 'vi'), { name: 'Outro nome' }));
+    await assertSucceeds(updateDoc(doc(db('vi'), 'users', 'vi'), { name: 'Nome atualizado' }));
+    await assertFails(updateDoc(doc(db('vi'), 'users', 'vi'), { name: 'x'.repeat(200) }));
+    await assertFails(updateDoc(doc(db('vi'), 'users', 'vi'), { email: 'outro@sogrape.pt' }));
   });
 });
 void ms;

@@ -66,8 +66,9 @@ export async function ensureUserDoc(fb: FirebaseCtx, u: User): Promise<UserDoc> 
   const snap = await getDoc(r);
   if (snap.exists()) {
     const d = snap.data() as UserDoc;
-    await setDoc(r, { lastLogin: serverTimestamp() }, { merge: true }).catch(() => undefined);
-    return { ...d, uid: u.uid };
+    const name = (u.displayName || '').slice(0, 120);
+    await setDoc(r, name && name !== d.name ? { lastLogin: serverTimestamp(), name } : { lastLogin: serverTimestamp() }, { merge: true }).catch(() => undefined);
+    return { ...d, ...(name ? { name } : {}), uid: u.uid };
   }
   const d: UserDoc = { uid: u.uid, name: u.displayName || u.email || 'Sem nome', email: (u.email || '').toLowerCase(), role: 'viewer', profiles: [] };
   await setDoc(r, { ...d, createdAt: serverTimestamp(), lastLogin: serverTimestamp() });

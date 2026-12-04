@@ -18,6 +18,7 @@ export interface AppConfig {
     appId: string;
   } | null;
   firestoreDb: string;
+  privacyUrl: string;
 }
 
 const env = import.meta.env;
@@ -42,6 +43,7 @@ export function readConfig(): AppConfig {
       appId: env.VITE_FIREBASE_APP_ID || '',
     } : null,
     firestoreDb: env.VITE_FIRESTORE_DB || 'pim',
+    privacyUrl: /^https:\/\//.test(env.VITE_PRIVACY_URL || '') ? String(env.VITE_PRIVACY_URL) : '',
   };
 }
 

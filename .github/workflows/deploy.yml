@@ -48,6 +48,7 @@ jobs:
           VITE_ALLOW_SEED: ${{ inputs.environment == 'prod' && 'false' || vars.VITE_ALLOW_SEED }}
           VITE_SAP_MODE: ${{ vars.VITE_SAP_MODE }}
           VITE_AI_MODE: ${{ vars.VITE_AI_MODE }}
+          VITE_PRIVACY_URL: ${{ vars.VITE_PRIVACY_URL }}
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}

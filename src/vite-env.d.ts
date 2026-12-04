@@ -13,5 +13,6 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_STORAGE_BUCKET?: string;
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_FIRESTORE_DB?: string;
+  readonly VITE_PRIVACY_URL?: string;
 }
 interface ImportMeta { readonly env: ImportMetaEnv }

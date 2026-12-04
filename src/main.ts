@@ -1,4 +1,9 @@
 /* Arranque do PIM: configuração → identidade → dados → SAP → UI. */
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/poppins/500.css';
+import '@fontsource/poppins/600.css';
 import './styles/app.css';
 import { readConfig, emailAllowed, type AppConfig } from './config';
 import { Store, LocalStorageBackend, newId } from './services/store';
@@ -34,6 +39,8 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&a
 function gate(title: string, text: string, actions = ''): void {
   $('app').hidden = true; $('gate').hidden = false;
   $('gateTitle').textContent = title; $('gateText').textContent = text; $('gateActions').innerHTML = actions;
+  const pv = $('gatePrivacy'); const url = readConfig().privacyUrl;
+  pv.innerHTML = 'O PIM regista o teu nome, email, papel e as alterações que fazes, para rastreabilidade dos dados de produto. Não serve para avaliar desempenho.' + (url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Política de privacidade</a>` : '');
 }
 
 function toastError(msg: string): void {
