@@ -1,7 +1,7 @@
 /* Ligação ao Firebase (projeto sogrape-ai-studio): Auth com Microsoft, Firestore, Storage e Functions. */
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
-  getAuth, connectAuthEmulator, OAuthProvider, signInWithPopup, signOut, onAuthStateChanged, type Auth, type User,
+  getAuth, connectAuthEmulator, OAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, type Auth, type User,
 } from 'firebase/auth';
 import {
   initializeFirestore, connectFirestoreEmulator, collection, doc, getDocs, onSnapshot, writeBatch,
@@ -39,6 +39,12 @@ export function microsoftSignIn(fb: FirebaseCtx, tenantId: string): Promise<unkn
   p.setCustomParameters(params);
   p.addScope('email'); p.addScope('profile');
   return signInWithPopup(fb.auth, p);
+}
+
+/** Só para emuladores (testes E2E): o emulador de Auth aceita um id token em JSON sem assinatura. */
+export function emulatorSignIn(fb: FirebaseCtx, email: string, name: string): Promise<unknown> {
+  const idToken = JSON.stringify({ sub: 'sub-' + email, email, name, email_verified: true });
+  return signInWithCredential(fb.auth, new OAuthProvider('microsoft.com').credential({ idToken }));
 }
 
 export function watchAuth(fb: FirebaseCtx, cb: (u: User | null) => void): () => void {

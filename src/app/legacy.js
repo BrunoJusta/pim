@@ -978,12 +978,12 @@ document.addEventListener('submit', async e => {
   }
 });
 const fillPeople = () => { document.getElementById('peopleList').innerHTML = PEOPLE().map(x => `<option value="${esc(x)}">`).join(''); };
-fillPeople(); ctx.onUsersChange(() => { fillPeople(); if (location.hash === '#utilizadores') route(); });
+fillPeople(); ctx.onUsersChange(() => { fillPeople(); if (!editing()) { const y = window.scrollY; route(); window.scrollTo(0, y); } });
 /* Alterações de outros utilizadores: redesenha, exceto se houver edição ou formulário aberto. */
 let remoteT = null; ui.stale = false;
 const editing = () => !!(ui.draft || document.getElementById('fNovo') || document.getElementById('fDup') || document.getElementById('fNovoPA') || (document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select')));
 ctx.store.onRemoteChange(() => { clearTimeout(remoteT); remoteT = setTimeout(() => { if (editing()) { ui.stale = true; const b = document.getElementById('staleBanner'); if (b) b.hidden = false; return; } ui.stale = false; const y = window.scrollY; route(); window.scrollTo(0, y); }, 200); });
 state = ctx.store.state;
-if (ctx.store.isEmpty() && ctx.cfg.allowSeed) { seed(); state = ctx.store.replaceAll(state); }
+if (ctx.store.isEmpty() && ctx.cfg.allowSeed && ctx.isAdmin()) { seed(); state = ctx.store.replaceAll(state); }
 route();
 }

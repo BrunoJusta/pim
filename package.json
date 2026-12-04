@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --config firebase.rules-test.json --only firestore,storage --project demo-pim \"vitest run --config vitest.rules.config.ts\"",
-    "test:e2e": "playwright test --trace off"
+    "test:e2e": "playwright test --trace off",
+    "test:e2e:emulators": "firebase emulators:exec --config firebase.e2e.json --only auth,firestore,storage --project demo-pim \"playwright test -c playwright.emulators.config.ts --trace off\"",
+    "emulators": "firebase emulators:start --config firebase.e2e.json --only auth,firestore,storage --project demo-pim",
+    "dev:emulators": "vite --mode emulators"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

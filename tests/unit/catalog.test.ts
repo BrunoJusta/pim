@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import * as C from '../../src/domain/catalog.js';
+import * as Catalog from '../../src/domain/catalog.js';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const C: any = Catalog;
 
 const mps = (o: Record<string, unknown> = {}) => ({ id: 'm1', type: 'Rótulo', isNew: true, step: 0, pim: {}, sap: null, sapDraft: {}, ft: [], wf: {}, ...o }) as any;
 

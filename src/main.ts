@@ -89,6 +89,7 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
   gate('A ligar…', 'A preparar o PIM.');
   const fbm = await import('./services/firebase');
   const fb = fbm.connectFirebase(cfg);
+  if (cfg.useEmulators) (window as unknown as Record<string, unknown>).__pimTestSignIn = (email: string, name: string) => fbm.emulatorSignIn(fb, email, name);
   let started = false;
   fbm.watchAuth(fb, async u => {
     if (started) { if (!u) location.reload(); return; }
@@ -120,7 +121,7 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
       const user: SessionUser = { uid: u.uid, name: me.name, email: me.email, role: me.role, profiles: me.profiles || [] };
       const store = new Store(new fbm.FirestoreBackend(fb, () => u.uid), {
         readOnly: () => user.role === 'viewer',
-        onError: (msg, err) => { console.error(err); toastError(msg); },
+        onError: (msg, err) => { if (err) console.error(err); toastError(msg); },
       });
       await store.init();
       const sap: SapGateway = cfg.sapMode === 'functions'
