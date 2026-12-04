@@ -68,10 +68,10 @@ Storage: `ft/{mpsId}/v{n}-{nome}.pdf`, só PDF até 20 MB, sem substituição ne
 | Dado | Origem | Onde fica | Para onde vai | Finalidade | Prazo proposto |
 |---|---|---|---|---|---|
 | Nome, email, uid Microsoft | Login Entra ID | `users`, Firebase Auth | nenhum sistema externo | identificar e autorizar | enquanto a conta estiver ativa + 12 meses |
-| Papel e perfis | Administrador PIM | `users` | — | autorização e atribuição de tarefas | idem |
-| Autor de alterações (nome, uid) | sessão | `log`, `_by` em todos os documentos | — | rastreabilidade de dados mestre | vida do produto + 10 anos (validar com EPD e Qualidade) |
-| Owner de tarefa (nome) | utilizadores | `meta/owners` | — | gestão de tarefas | até fecho do pedido + 24 meses |
-| Autor de notificação e confirmação | sessão | `notifs`, `adhoc` | — | contexto | 24 meses |
+| Papel e perfis | Administrador PIM | `users` | nenhum | autorização e atribuição de tarefas | idem |
+| Autor de alterações (nome, uid) | sessão | `log`, `_by` em todos os documentos | nenhum | rastreabilidade de dados mestre | vida do produto + 10 anos (validar com EPD e Qualidade) |
+| Owner de tarefa (nome) | utilizadores | `meta/owners` | nenhum | gestão de tarefas | até fecho do pedido + 24 meses |
+| Autor de notificação e confirmação | sessão | `notifs`, `adhoc` | nenhum | contexto | 24 meses |
 | Dados de produto e material | utilizadores, SAP | `projects`, `pas`, `mps` | SAP (futuro, por API) | ciclo de vida do produto | vida do produto |
 | PDF de FT (pode ter contactos do fornecedor) | fornecedor | Storage | modelo de IA (futuro, no servidor) | aprovação de FT | vida do material |
 
