@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// PIM Sogrape · bucket próprio da app. Papel vem do custom claim `pimRole`, posto pela função
+// pimSyncRoleClaim a partir de users/{uid}.role (as regras do Storage não leem a base `pim`).
+service firebase.storage {
+  match /b/{bucket}/o {
+    function sogrape() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email.lower().matches('^[^@]+@sogrape[.]pt$');
+    }
+    function reader() { return sogrape() && request.auth.token.get('pimRole', '') in ['admin', 'editor', 'viewer']; }
+    function editor() { return sogrape() && request.auth.token.get('pimRole', '') in ['admin', 'editor']; }
+
+    // Fichas técnicas: PDF até 20 MB; cada versão é um ficheiro novo, nunca substituído.
+    match /ft/{mpsId}/{file} {
+      allow read: if reader();
+      allow create: if editor()
+        && resource == null
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+      allow update, delete: if false;
+    }
+
+    match /{all=**} {
+      allow read, write: if false;
+    }
+  }
+}

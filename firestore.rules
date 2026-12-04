@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// PIM Sogrape · regras da base Firestore `pim` (só desta app; o projeto sogrape-ai-studio é partilhado).
+// Papéis em users/{uid}.role: admin | editor | viewer | disabled. Quem entra pela primeira vez fica viewer.
+// Cada escrita de dados leva _by (uid de quem escreve) e _at (hora do servidor), para auditoria.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function email() { return request.auth.token.email.lower(); }
+    function sogrape() {
+      return signedIn()
+        && request.auth.token.email is string
+        && email().matches('^[^@]+@sogrape[.]pt$')
+        && request.auth.token.firebase.sign_in_provider == 'microsoft.com';
+    }
+    function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function role() { return exists(userDoc()) ? get(userDoc()).data.role : 'none'; }
+    function reader() { return sogrape() && role() in ['admin', 'editor', 'viewer']; }
+    function editor() { return sogrape() && role() in ['admin', 'editor']; }
+    function admin() { return sogrape() && role() == 'admin'; }
+    function stamped() {
+      return request.resource.data._by == request.auth.uid && request.resource.data._at == request.time;
+    }
+    function smallDoc() { return request.resource.data.size() < 400; }
+
+    match /users/{uid} {
+      allow read: if reader() || (sogrape() && uid == request.auth.uid);
+      allow create: if sogrape() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'role', 'profiles', 'createdAt', 'lastLogin'])
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'viewer'
+        && request.resource.data.profiles == []
+        && request.resource.data.email == email()
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+      allow update: if
+        (admin() && uid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'profiles'])
+          && request.resource.data.role in ['admin', 'editor', 'viewer', 'disabled']
+          && request.resource.data.profiles is list && request.resource.data.profiles.size() <= 20)
+        || (sogrape() && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLogin']));
+      allow delete: if false;
+    }
+
+    // Entidades do PIM: leitura para todos os utilizadores ativos; escrita para editores.
+    match /projects/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && smallDoc();
+      allow delete: if admin();
+    }
+    match /pas/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && smallDoc();
+      allow delete: if editor();
+    }
+    match /mps/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && smallDoc();
+      allow delete: if editor();
+    }
+    match /drafts/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && request.resource.data.form is string && request.resource.data.form.size() < 500000;
+      allow delete: if editor();
+    }
+    match /adhoc/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && smallDoc();
+      allow delete: if editor();
+    }
+    match /notifs/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && smallDoc();
+      allow delete: if admin();
+    }
+    match /meta/{id} {
+      allow read: if reader();
+      allow create, update: if editor() && stamped() && id in ['owners', 'fieldProfile'];
+      allow delete: if admin();
+    }
+
+    // Histórico de alterações: só se acrescenta, nunca se altera nem apaga.
+    match /log/{id} {
+      allow read: if reader();
+      allow create: if editor() && stamped() && smallDoc() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Contadores (código sequencial dos projetos): só sobem de 1 em 1.
+    match /counters/{name} {
+      allow read: if reader();
+      allow create: if editor() && stamped() && request.resource.data.value == 1;
+      allow update: if editor() && stamped() && request.resource.data.value == resource.data.value + 1;
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

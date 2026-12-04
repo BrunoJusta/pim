@@ -20,8 +20,8 @@ export function connectFirebase(cfg: AppConfig): FirebaseCtx {
   if (!cfg.firebase) throw new Error('Configuração do Firebase em falta');
   const app = initializeApp(cfg.firebase);
   const auth = getAuth(app);
-  const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
-  const storage = getStorage(app);
+  const db = initializeFirestore(app, { ignoreUndefinedProperties: true }, cfg.firestoreDb);
+  const storage = getStorage(app, cfg.firebase.storageBucket ? 'gs://' + cfg.firebase.storageBucket : undefined);
   const functions = getFunctions(app, 'europe-west1');
   if (cfg.useEmulators) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });

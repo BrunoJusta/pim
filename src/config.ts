@@ -17,6 +17,7 @@ export interface AppConfig {
     storageBucket: string;
     appId: string;
   } | null;
+  firestoreDb: string;
 }
 
 const env = import.meta.env;
@@ -40,6 +41,7 @@ export function readConfig(): AppConfig {
       storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || '',
       appId: env.VITE_FIREBASE_APP_ID || '',
     } : null,
+    firestoreDb: env.VITE_FIRESTORE_DB || 'pim',
   };
 }
 

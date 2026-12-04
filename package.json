@@ -9,12 +9,12 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-pim \"vitest run --config vitest.rules.config.ts\"",
+    "test:rules": "firebase emulators:exec --config firebase.rules-test.json --only firestore,storage --project demo-pim \"vitest run --config vitest.rules.config.ts\"",
     "test:e2e": "playwright test --trace off"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
-    "@playwright/test": "^1.49.1",
+    "@playwright/test": "^1.63.0",
     "firebase-tools": "^14.27.0",
     "typescript": "5.7",
     "vite": "^6.4.6",

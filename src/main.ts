@@ -115,6 +115,7 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
         return;
       }
       let users: Directory[] = [];
+      let claimsSeen = '';
       const userCbs: Array<() => void> = [];
       const user: SessionUser = { uid: u.uid, name: me.name, email: me.email, role: me.role, profiles: me.profiles || [] };
       const store = new Store(new fbm.FirestoreBackend(fb, () => u.uid), {
@@ -123,11 +124,11 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
       });
       await store.init();
       const sap: SapGateway = cfg.sapMode === 'functions'
-        ? new FunctionsSapGateway(fbm.callable(fb, 'sapGateway'))
+        ? new FunctionsSapGateway(fbm.callable(fb, 'pimSapGateway'))
         : new SimulatedSapGateway();
       await sap.init();
       const ai: FtAnalyzer = cfg.aiMode === 'functions'
-        ? new FunctionsFtAnalyzer(fbm.callable(fb, 'analyzeFt'))
+        ? new FunctionsFtAnalyzer(fbm.callable(fb, 'pimAnalyzeFt'))
         : new SimulatedFtAnalyzer();
       const ctx: AppCtx = {
         cfg, store, sap, ai, user,
@@ -144,8 +145,10 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
       };
       fbm.watchUsers(fb, us => {
         users = us as Directory[];
-        const mine = us.find(x => x.uid === u.uid);
+        const mine = us.find(x => x.uid === u.uid) as (Directory & { claimsAt?: { seconds?: number } }) | undefined;
         if (mine) {
+          const ca = String(mine.claimsAt?.seconds ?? '');
+          if (ca && ca !== claimsSeen) { claimsSeen = ca; void u.getIdToken(true); }
           const changed = mine.role !== user.role || (mine.profiles || []).join() !== user.profiles.join();
           user.role = mine.role; user.profiles = mine.profiles || [];
           if (changed) showApp(ctx);
