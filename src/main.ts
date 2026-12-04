@@ -11,7 +11,7 @@ import { SimulatedSapGateway, FunctionsSapGateway, type SapGateway } from './ser
 import { SimulatedFtAnalyzer, FunctionsFtAnalyzer, type FtAnalyzer } from './services/ai/ftAnalyzer';
 import { startApp } from './app/legacy.js';
 
-export type Role = 'admin' | 'editor' | 'viewer' | 'disabled';
+export type Role = 'admin' | 'editor' | 'viewer' | 'disabled' | 'pending';
 export interface SessionUser { uid: string; name: string; email: string; role: Role; profiles: string[] }
 export interface Directory { uid: string; name: string; email: string; role: Role; profiles: string[] }
 
@@ -52,7 +52,7 @@ function toastError(msg: string): void {
 function showApp(ctx: AppCtx): void {
   $('gate').hidden = true; $('app').hidden = false;
   const u = ctx.user;
-  const roleL: Record<Role, string> = { admin: 'Administrador', editor: 'Editor', viewer: 'Só leitura', disabled: 'Sem acesso' };
+  const roleL: Record<Role, string> = { admin: 'Administrador', editor: 'Editor', viewer: 'Só leitura', disabled: 'Sem acesso', pending: 'Aguarda aprovação' };
   const initials = u.name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
   $('whoBox').innerHTML = `<span class="av" aria-hidden="true">${esc(initials)}</span><span class="wn"><b title="${esc(u.email)}">${esc(u.name)}</b><span>${esc(roleL[u.role])}${u.profiles.length ? ' · ' + esc(u.profiles.join(', ')) : ''}</span></span>`
     + (ctx.cfg.mode === 'firebase' ? `<button class="linkbtn" type="button" id="signOutBtn" style="margin-left:auto">Sair</button>` : '');
@@ -122,6 +122,12 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
         $('outBtn').onclick = () => { void fbm.logout(fb); };
         return;
       }
+      if (me.role === 'pending') {
+        gate('A aguardar aprovação', 'A tua conta foi registada. Um administrador do PIM tem de te dar acesso; esta página abre sozinha quando isso acontecer.', `<button class="btn" type="button" id="outBtn">Sair</button>`);
+        $('outBtn').onclick = () => { void fbm.logout(fb); };
+        fbm.watchMe(fb, u.uid, d => { if (d && d.role !== 'pending') location.reload(); });
+        return;
+      }
       let users: Directory[] = [];
       let claimsSeen = '';
       const userCbs: Array<() => void> = [];
@@ -142,7 +148,7 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
         cfg, store, sap, ai, user,
         isAdmin: () => user.role === 'admin',
         canEdit: () => user.role === 'admin' || user.role === 'editor',
-        people: () => users.filter(x => x.role !== 'disabled').map(x => x.name).sort((a, b) => a.localeCompare(b, 'pt')),
+        people: () => users.filter(x => x.role !== 'disabled' && x.role !== 'pending').map(x => x.name).sort((a, b) => a.localeCompare(b, 'pt')),
         users: () => users,
         onUsersChange: cb => { userCbs.push(cb); },
         updateUser: (uid, patch) => fbm.updateUser(fb, uid, patch),
@@ -160,7 +166,7 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
           const changed = mine.role !== user.role || (mine.profiles || []).join() !== user.profiles.join();
           user.role = mine.role; user.profiles = mine.profiles || [];
           if (changed) showApp(ctx);
-          if (mine.role === 'disabled') location.reload();
+          if (mine.role === 'disabled' || mine.role === 'pending') location.reload();
         }
         userCbs.forEach(cb => cb());
       });
@@ -175,7 +181,11 @@ async function bootFirebase(cfg: AppConfig): Promise<void> {
 }
 
 const cfg = readConfig();
-(cfg.mode === 'firebase' ? bootFirebase(cfg) : bootLocal(cfg)).catch(e => {
+// Um build de produção sem configuração do Firebase não pode cair no modo local (utilizador local administrador).
+const localForbidden = import.meta.env.MODE === 'production' && cfg.mode === 'local';
+(localForbidden
+  ? Promise.resolve(gate('PIM mal configurado', 'Esta versão foi publicada sem a configuração do ambiente. Contacta o suporte.'))
+  : cfg.mode === 'firebase' ? bootFirebase(cfg) : bootLocal(cfg)).catch(e => {
   console.error(e);
   gate('Não foi possível abrir o PIM', String((e as Error)?.message || e));
 });

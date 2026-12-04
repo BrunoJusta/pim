@@ -27,8 +27,15 @@ async function signIn(browser: Browser, email: string, name: string, role?: stri
   await page.goto('/');
   await page.waitForSelector('#msBtn');
   await page.evaluate(([e, n]) => (window as unknown as { __pimTestSignIn: (a: string, b: string) => Promise<unknown> }).__pimTestSignIn(e, n), [email, name]);
-  await expect(page.locator('#app')).toBeVisible();
-  if (role) { await setRole(email, role); await page.reload(); await expect(page.locator('#app')).toBeVisible(); await expect(page.locator('#whoBox')).not.toContainText('Só leitura'); }
+  await expect(page.locator('#app, #gate:has-text("A aguardar aprovação")').first()).toBeVisible();
+  if (role) {
+    // A conta pendente recarrega sozinha quando recebe o papel; a que já estava dentro recarrega-se aqui.
+    const pending = await page.locator('#gate').isVisible();
+    await setRole(email, role);
+    if (!pending) await page.reload();
+    await expect(page.locator('#app')).toBeVisible({ timeout: 15_000 });
+    if (role !== 'viewer') await expect(page.locator('#whoBox')).not.toContainText('Só leitura');
+  }
   return { page, errors };
 }
 
@@ -42,8 +49,12 @@ test('conta de fora da Sogrape é recusada', async ({ browser }) => {
   await expect(page.locator('#gateTitle')).toHaveText('Conta não autorizada');
 });
 
-test('primeira entrada fica só de leitura e não consegue gravar', async ({ browser }) => {
+test('primeira entrada fica pendente, sem dados, e abre sozinha quando é aprovada', async ({ browser }) => {
   const { page } = await signIn(browser, 'ana@sogrape.pt', 'Ana Admin');
+  await expect(page.locator('#gateTitle')).toHaveText('A aguardar aprovação');
+  await expect(page.locator('#app')).toBeHidden();
+  await setRole('ana@sogrape.pt', 'viewer');
+  await expect(page.locator('#app')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.banner').first()).toContainText('só de leitura');
   await expect(page.locator('[data-nav="novo-projeto"]')).toBeHidden();
   expect(await countDocs('projects')).toBe(0);
@@ -71,7 +82,7 @@ test('administrador carrega dados de exemplo, cria projeto e o histórico fica a
 
 test('alterações de uma pessoa aparecem em tempo real a outra', async ({ browser }) => {
   const a = await signIn(browser, 'ana@sogrape.pt', 'Ana Admin', 'admin');
-  const b0 = await signIn(browser, 'rui@sogrape.pt', 'Rui Editor');
+  const b0 = await signIn(browser, 'rui@sogrape.pt', 'Rui Editor', 'viewer');
   await expect(b0.page.locator('main .banner').first()).toContainText('só de leitura');
   // promoção em direto: a interface desbloqueia sem recarregar
   await setRole('rui@sogrape.pt', 'editor');

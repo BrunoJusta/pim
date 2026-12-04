@@ -8,6 +8,7 @@ import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions, logger } from 'firebase-functions/v2';
 import { NotConfiguredSapAdapter, SapNotConfiguredError, validSku, type SapAdapter } from './sap/adapter.js';
+import { auditEntry } from './audit.js';
 import { FtModelNotConfiguredError, FT_FIELDS, sanitizeValues, type FtModel } from './ai/analyzer.js';
 
 initializeApp();
@@ -75,4 +76,11 @@ export const pimSyncRoleClaim = onDocumentWritten({ document: 'users/{uid}', dat
   await getAuth().setCustomUserClaims(uid, claims);
   if (after) await db().doc('users/' + uid).set({ claimsAt: FieldValue.serverTimestamp() }, { merge: true });
   logger.info('pimRole', { uid, role });
+});
+
+/** Auditoria escrita só pelo servidor (coleção `audit`, fechada ao cliente nas regras). Numa eliminação, `by` é o último autor conhecido. */
+export const pimAudit = onDocumentWritten({ document: '{coll}/{docId}', database: DB }, async ev => {
+  const e = auditEntry(ev.params.coll, ev.params.docId, ev.data?.before?.data(), ev.data?.after?.data());
+  if (!e) return;
+  await db().collection('audit').add({ ...e, at: FieldValue.serverTimestamp(), eventId: ev.id });
 });

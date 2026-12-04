@@ -14,8 +14,14 @@ on:
         options: [staging, prod]
         required: true
       only:
-        description: O que publicar (firebase deploy --only)
-        default: hosting:pim,firestore:pim,storage:pim,functions:pim
+        description: O que publicar
+        type: choice
+        options:
+          - tudo
+          - hosting
+          - regras
+          - funcoes
+        default: tudo
         required: true
 
 permissions:
@@ -31,8 +37,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
       - run: npm ci && npm ci --prefix functions
       - run: npm run typecheck && npm test
+      - name: Regras Firestore e Storage (emuladores)
+        run: npm run test:rules
+      - name: Configuração do ambiente presente
+        run: test -n "$PID" || { echo "VITE_FIREBASE_PROJECT_ID em falta no Environment"; exit 1; }
+        env: { PID: '${{ vars.VITE_FIREBASE_PROJECT_ID }}' }
       - name: Build
         run: npm run build
         env:
@@ -54,4 +67,17 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - name: Deploy
-        run: npx firebase deploy --project ${{ inputs.environment }} --only "${{ inputs.only }}" --non-interactive
+        # Os inputs passam por variáveis de ambiente e por uma tabela fechada (sem injeção de comandos).
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          case "$TARGET_ENV" in staging|prod) ;; *) echo "ambiente inválido"; exit 1 ;; esac
+          case "$ONLY" in
+            tudo) WHAT="hosting:pim,firestore:pim,storage:pim,functions:pim" ;;
+            hosting) WHAT="hosting:pim" ;;
+            regras) WHAT="firestore:pim,storage:pim" ;;
+            funcoes) WHAT="functions:pim" ;;
+            *) echo "opção inválida"; exit 1 ;;
+          esac
+          npx firebase deploy --project "$TARGET_ENV" --only "$WHAT" --non-interactive

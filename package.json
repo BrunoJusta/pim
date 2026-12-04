@@ -16,7 +16,7 @@
     "dev:emulators": "vite --mode emulators"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^4.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "^1.63.0",
     "firebase-tools": "^14.27.0",
     "typescript": "5.7",
@@ -26,6 +26,9 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/poppins": "^5.3.0",
-    "firebase": "^11.10.0"
+    "firebase": "^13.4.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.3"
   }
 }

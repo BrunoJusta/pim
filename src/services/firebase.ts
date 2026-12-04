@@ -7,7 +7,7 @@ import {
   initializeFirestore, connectFirestoreEmulator, collection, doc, getDocs, onSnapshot, writeBatch,
   runTransaction, serverTimestamp, getDoc, setDoc, type Firestore,
 } from 'firebase/firestore';
-import { getStorage, connectStorageEmulator, ref, uploadBytes, getDownloadURL, type FirebaseStorage } from 'firebase/storage';
+import { getStorage, connectStorageEmulator, ref, uploadBytes, getBlob, type FirebaseStorage } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator, httpsCallable, type Functions } from 'firebase/functions';
 import type { AppConfig } from '../config';
 import { COLLS, type Backend, type Coll, type Doc, type Snapshot, type WriteOp } from './store';
@@ -55,12 +55,12 @@ export function logout(fb: FirebaseCtx): Promise<void> { return signOut(fb.auth)
 
 export interface UserDoc {
   uid: string; name: string; email: string;
-  role: 'admin' | 'editor' | 'viewer' | 'disabled';
+  role: 'admin' | 'editor' | 'viewer' | 'disabled' | 'pending';
   profiles: string[];
   createdAt?: unknown; lastLogin?: unknown;
 }
 
-/** Garante o documento do utilizador. Na primeira entrada fica como leitor até um administrador o promover. */
+/** Garante o documento do utilizador. Na primeira entrada fica pendente (não lê nada) até um administrador lhe dar um papel. */
 export async function ensureUserDoc(fb: FirebaseCtx, u: User): Promise<UserDoc> {
   const r = doc(fb.db, 'users', u.uid);
   const snap = await getDoc(r);
@@ -70,9 +70,14 @@ export async function ensureUserDoc(fb: FirebaseCtx, u: User): Promise<UserDoc> 
     await setDoc(r, name && name !== d.name ? { lastLogin: serverTimestamp(), name } : { lastLogin: serverTimestamp() }, { merge: true }).catch(() => undefined);
     return { ...d, ...(name ? { name } : {}), uid: u.uid };
   }
-  const d: UserDoc = { uid: u.uid, name: u.displayName || u.email || 'Sem nome', email: (u.email || '').toLowerCase(), role: 'viewer', profiles: [] };
+  const d: UserDoc = { uid: u.uid, name: u.displayName || u.email || 'Sem nome', email: (u.email || '').toLowerCase(), role: 'pending', profiles: [] };
   await setDoc(r, { ...d, createdAt: serverTimestamp(), lastLogin: serverTimestamp() });
   return d;
+}
+
+/** Segue só o documento do próprio utilizador (serve para a conta pendente saber quando foi aprovada). */
+export function watchMe(fb: FirebaseCtx, uid: string, cb: (u: UserDoc | null) => void): () => void {
+  return onSnapshot(doc(fb.db, 'users', uid), s => cb(s.exists() ? ({ ...(s.data() as UserDoc), uid: s.id }) : null), () => cb(null));
 }
 
 export async function listUsers(fb: FirebaseCtx): Promise<UserDoc[]> {
@@ -142,8 +147,12 @@ export async function uploadFt(fb: FirebaseCtx, mpsId: string, v: number, file: 
   return path;
 }
 
-export function fileUrl(fb: FirebaseCtx, path: string): Promise<string> {
-  return getDownloadURL(ref(fb.storage, path));
+/** Abre a FT por um URL local de curta duração (blob), sem criar um URL público permanente com token. */
+export async function fileUrl(fb: FirebaseCtx, path: string): Promise<string> {
+  const blob = await getBlob(ref(fb.storage, path));
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return url;
 }
 
 export function callable<I, O>(fb: FirebaseCtx, name: string) {

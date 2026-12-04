@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // PIM Sogrape · regras da base Firestore `pim` (só desta app; o projeto sogrape-ai-studio é partilhado).
-// Papéis em users/{uid}.role: admin | editor | viewer | disabled. Quem entra pela primeira vez fica viewer.
+// Papéis em users/{uid}.role: admin | editor | viewer | disabled | pending. Quem entra pela primeira vez fica pending (não lê nada).
 // Cada escrita de dados leva _by (uid de quem escreve) e _at (hora do servidor), para auditoria.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -29,14 +29,14 @@ service cloud.firestore {
       allow create: if sogrape() && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'role', 'profiles', 'createdAt', 'lastLogin'])
         && request.resource.data.uid == uid
-        && request.resource.data.role == 'viewer'
+        && request.resource.data.role == 'pending'
         && request.resource.data.profiles == []
         && request.resource.data.email == email()
         && request.resource.data.name is string && request.resource.data.name.size() <= 120;
       allow update: if
         (admin() && uid != request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'profiles'])
-          && request.resource.data.role in ['admin', 'editor', 'viewer', 'disabled']
+          && request.resource.data.role in ['admin', 'editor', 'viewer', 'disabled', 'pending']
           && request.resource.data.profiles is list && request.resource.data.profiles.size() <= 20)
         || (sogrape() && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLogin', 'name'])
@@ -94,6 +94,12 @@ service cloud.firestore {
       allow create: if editor() && stamped() && request.resource.data.value == 1;
       allow update: if editor() && stamped() && request.resource.data.value == resource.data.value + 1;
       allow delete: if false;
+    }
+
+    // Auditoria escrita só pela função pimAudit (Admin SDK). Só administradores a leem.
+    match /audit/{id} {
+      allow read: if admin();
+      allow write: if false;
     }
 
     match /{document=**} {

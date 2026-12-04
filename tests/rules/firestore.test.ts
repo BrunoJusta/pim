@@ -22,7 +22,7 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async c => {
     const f = c.firestore();
-    for (const [uid, role] of [['admin', 'admin'], ['ed', 'editor'], ['vi', 'viewer'], ['off', 'disabled']]) {
+    for (const [uid, role] of [['admin', 'admin'], ['ed', 'editor'], ['vi', 'viewer'], ['off', 'disabled'], ['pe', 'pending']]) {
       await setDoc(doc(f, 'users', uid), { uid, name: uid, email: uid + '@sogrape.pt', role, profiles: [] });
     }
     await setDoc(doc(f, 'projects', 'p1'), { id: 'p1', name: 'X', _by: 'ed' });
@@ -89,12 +89,20 @@ describe('escrita de dados', () => {
 });
 
 describe('utilizadores', () => {
-  it('primeira entrada cria o próprio registo só como leitor', async () => {
+  it('primeira entrada cria o próprio registo só como pendente', async () => {
     const f = db('novo');
     await assertFails(setDoc(doc(f, 'users', 'novo'), { uid: 'novo', name: 'Novo', email: 'novo@sogrape.pt', role: 'admin', profiles: [] }));
-    await assertFails(setDoc(doc(f, 'users', 'outro'), { uid: 'outro', name: 'Novo', email: 'novo@sogrape.pt', role: 'viewer', profiles: [] }));
-    await assertFails(setDoc(doc(f, 'users', 'novo'), { uid: 'novo', name: 'Novo', email: 'outro@sogrape.pt', role: 'viewer', profiles: [] }));
-    await assertSucceeds(setDoc(doc(f, 'users', 'novo'), { uid: 'novo', name: 'Novo', email: 'novo@sogrape.pt', role: 'viewer', profiles: [], createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(f, 'users', 'novo'), { uid: 'novo', name: 'Novo', email: 'novo@sogrape.pt', role: 'viewer', profiles: [] }));
+    await assertFails(setDoc(doc(f, 'users', 'outro'), { uid: 'outro', name: 'Novo', email: 'novo@sogrape.pt', role: 'pending', profiles: [] }));
+    await assertFails(setDoc(doc(f, 'users', 'novo'), { uid: 'novo', name: 'Novo', email: 'outro@sogrape.pt', role: 'pending', profiles: [] }));
+    await assertSucceeds(setDoc(doc(f, 'users', 'novo'), { uid: 'novo', name: 'Novo', email: 'novo@sogrape.pt', role: 'pending', profiles: [], createdAt: serverTimestamp() }));
+  });
+  it('conta pendente só lê o próprio registo', async () => {
+    await assertSucceeds(getDoc(doc(db('pe'), 'users', 'pe')));
+    await assertFails(getDoc(doc(db('pe'), 'users', 'vi')));
+    await assertFails(getDoc(doc(db('pe'), 'projects', 'p1')));
+    await assertFails(getDoc(doc(db('pe'), 'log', 'l1')));
+    await assertSucceeds(updateDoc(doc(db('admin'), 'users', 'pe'), { role: 'viewer' }));
   });
   it('ninguém se promove a si próprio; o administrador muda papéis e perfis dos outros', async () => {
     await assertFails(updateDoc(doc(db('ed'), 'users', 'ed'), { role: 'admin' }));
@@ -112,3 +120,13 @@ describe('utilizadores', () => {
   });
 });
 void ms;
+
+describe('auditoria do servidor', () => {
+  it('ninguém escreve em audit pelo cliente; só administradores leem', async () => {
+    await env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'audit', 'a1'), { coll: 'mps', op: 'update' }); });
+    await assertFails(setDoc(doc(db('admin'), 'audit', 'a2'), { coll: 'mps' }));
+    await assertFails(updateDoc(doc(db('admin'), 'audit', 'a1'), { op: 'delete' }));
+    await assertSucceeds(getDoc(doc(db('admin'), 'audit', 'a1')));
+    await assertFails(getDoc(doc(db('ed'), 'audit', 'a1')));
+  });
+});

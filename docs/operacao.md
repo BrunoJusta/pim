@@ -26,7 +26,7 @@ npm run emulators
 npm run dev:emulators
 ```
 
-No modo emuladores, o login usa a janela do emulador de Auth (qualquer email `@sogrape.pt`). A primeira conta entra como "só leitura". Para a promover, usa a UI dos emuladores ou o teste `tests/e2e-emulators`.
+No modo emuladores, o login usa a janela do emulador de Auth (qualquer email `@sogrape.pt`). A primeira conta fica "a aguardar aprovação" e não vê dados. Para lhe dar um papel, usa a UI dos emuladores ou o teste `tests/e2e-emulators`.
 
 ## Testes
 
@@ -49,7 +49,7 @@ No projeto Firebase do ambiente (`sogrape-ai-studio` para prod; `sogrape-ai-stud
 3. **Firestore:** criar a base `pim` em `eur3` (ou `europe-west1`), modo nativo.
 4. **Storage:** criar o bucket `sogrape-ai-studio-pim` em `europe-west1` e ligá-lo ao Firebase.
 5. **Hosting:** criar o site `pim-sogrape`.
-6. **Functions:** plano Blaze; a codebase `pim` publica `pimSapGateway`, `pimAnalyzeFt` e `pimSyncRoleClaim`.
+6. **Functions:** plano Blaze; a codebase `pim` publica `pimSapGateway`, `pimAnalyzeFt`, `pimSyncRoleClaim` e `pimAudit`.
 7. **GitHub:** criar os Environments `staging` e `prod` (prod com aprovação obrigatória), com as variáveis `VITE_*` (ver `.env.example`), `GCP_WIF_PROVIDER` e `GCP_SERVICE_ACCOUNT`. Configurar Workload Identity Federation para essa conta de serviço, com as roles mínimas de deploy: Firebase Hosting Admin, Firebase Rules Admin, Cloud Functions Developer e Service Account User.
 8. **Primeiro administrador:** a pessoa entra uma vez no PIM; depois, com credenciais de administrador do projeto:
 
@@ -63,7 +63,7 @@ A partir daí, os papéis gerem-se na página **Utilizadores**.
 
 - **Deploy:** GitHub → Actions → **Deploy** → escolher `staging` ou `prod`. Corre testes, faz o build com as variáveis do ambiente e publica hosting, regras do Firestore e do Storage e funções da codebase `pim`. Em prod, `VITE_ALLOW_SEED` é sempre `false`.
 - **Rollback do site:** Firebase Console → Hosting → site `pim-sogrape` → histórico de versões → "Rollback", ou voltar a correr o Deploy com o commit anterior.
-- **Rollback de regras:** Firebase Console → Firestore (base `pim`) / Storage → Regras → histórico, ou voltar a correr o Deploy do commit anterior com `only = firestore:pim,storage:pim`.
+- **Rollback de regras:** Firebase Console → Firestore (base `pim`) / Storage → Regras → histórico, ou voltar a correr o Deploy do commit anterior com `only = regras`.
 - **Dados:** ativar a recuperação a um ponto no tempo (PITR, 7 dias) na base `pim` e um export diário agendado para um bucket na UE.
 
 ## Segredos
