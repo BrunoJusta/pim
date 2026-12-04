@@ -1,0 +1,56 @@
+name: Deploy
+
+# Deploy manual por ambiente. Pré-requisitos (ver docs/operacao.md):
+# - GitHub Environments "staging" e "prod" com aprovação obrigatória em prod;
+# - variáveis do ambiente: VITE_* (ver .env.example), GCP_WIF_PROVIDER, GCP_SERVICE_ACCOUNT;
+# - Workload Identity Federation no projeto do ambiente (sem chaves de conta de serviço no GitHub);
+# - staging é um projeto Firebase separado (alias "staging" em .firebaserc), para não partilhar dados nem funções com prod.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        type: choice
+        options: [staging, prod]
+        required: true
+      only:
+        description: O que publicar (firebase deploy --only)
+        default: hosting:pim,firestore:pim,storage:pim,functions:pim
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm ci --prefix functions
+      - run: npm run typecheck && npm test
+      - name: Build
+        run: npm run build
+        env:
+          VITE_ENV_NAME: ${{ inputs.environment }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIRESTORE_DB: ${{ vars.VITE_FIRESTORE_DB }}
+          VITE_MS_TENANT_ID: ${{ vars.VITE_MS_TENANT_ID }}
+          VITE_ALLOWED_EMAIL_DOMAINS: ${{ vars.VITE_ALLOWED_EMAIL_DOMAINS }}
+          VITE_ALLOW_SEED: ${{ inputs.environment == 'prod' && 'false' || vars.VITE_ALLOW_SEED }}
+          VITE_SAP_MODE: ${{ vars.VITE_SAP_MODE }}
+          VITE_AI_MODE: ${{ vars.VITE_AI_MODE }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - name: Deploy
+        run: npx firebase deploy --project ${{ inputs.environment }} --only "${{ inputs.only }}" --non-interactive

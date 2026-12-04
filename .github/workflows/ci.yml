@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - name: Tipos
+        run: npm run typecheck
+      - name: Testes unitários
+        run: npm test
+      - name: Build da app
+        run: npm run build
+      - name: Build das Cloud Functions
+        run: npm run build --prefix functions
+      - name: Regras Firestore e Storage (emuladores)
+        run: npm run test:rules
+      - name: Browser do Playwright
+        run: npx playwright install --with-deps chromium
+      - name: E2E em modo local
+        run: npm run test:e2e
+      - name: E2E contra emuladores Firebase
+        run: npm run test:e2e:emulators
+        env: { CI: 'true' }

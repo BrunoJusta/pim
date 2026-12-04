@@ -1,11 +1,17 @@
 {
   "projects": {
-    "default": "sogrape-ai-studio"
+    "default": "sogrape-ai-studio",
+    "prod": "sogrape-ai-studio",
+    "staging": "sogrape-ai-studio-staging"
   },
   "targets": {
     "sogrape-ai-studio": {
       "hosting": { "pim": ["pim-sogrape"] },
       "storage": { "pim": ["sogrape-ai-studio-pim"] }
+    },
+    "sogrape-ai-studio-staging": {
+      "hosting": { "pim": ["pim-sogrape-staging"] },
+      "storage": { "pim": ["sogrape-ai-studio-staging-pim"] }
     }
   }
 }
