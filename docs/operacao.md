@@ -86,7 +86,9 @@ Firestore, Storage e Hosting com poucas dezenas de utilizadores internos ficam m
 ## Checklist de go-live
 
 - [ ] Projeto de staging criado e Deploy de staging verde
-- [ ] Provider Microsoft com o tenant Sogrape; `VITE_MS_TENANT_ID` preenchido
+- [ ] App do Entra ID registada como single-tenant; provider Microsoft com essa app; `VITE_MS_TENANT_ID` preenchido
+- [ ] Em staging: conta pessoal Microsoft e conta de outro tenant recusadas; conta Sogrape nova fica "A aguardar aprovação"
+- [ ] Localização confirmada da base `pim`, do bucket e do Firebase Authentication; IAM do projeto partilhado revisto
 - [ ] Base `pim`, bucket e site criados; PITR e export diário ativos
 - [ ] Primeiro administrador promovido; papéis e perfis das pessoas do piloto atribuídos
 - [ ] Achados críticos e altos da validação (`docs/validacao-2026-12-04.md`) fechados ou aceites por escrito

@@ -18,7 +18,7 @@ Firebase (projeto sogrape-ai-studio, partilhado)
   ├─ Firestore base 'pim'   (firestore.rules)
   ├─ Storage bucket próprio (storage.rules)
   ├─ Hosting site pim-sogrape (headers de segurança e CSP em firebase.json)
-  └─ Functions codebase 'pim', europe-west1: pimSapGateway, pimAnalyzeFt, pimSyncRoleClaim
+  └─ Functions codebase 'pim', europe-west1: pimSapGateway, pimAnalyzeFt, pimSyncRoleClaim, pimAudit
 ```
 
 Decisões:
@@ -30,7 +30,7 @@ Decisões:
 
 | Coleção | Documento | Conteúdo | Quem escreve |
 |---|---|---|---|
-| `users/{uid}` | 1 por pessoa | nome, email, papel, perfis, datas | o próprio cria como `viewer`; admin muda papel e perfis |
+| `users/{uid}` | 1 por pessoa | nome, email, papel, perfis, datas | o próprio cria como `pending`; admin muda papel e perfis |
 | `projects/{id}` | pedido | código, nome, tipo, categoria, owner, datas, produtos, materiais soltos, aprovação | editores (apagar: admin) |
 | `pas/{id}` | produto (SKU/PA) | SKU, dados SAP, requisitos SAP, dados PIM, listas técnicas | editores |
 | `mps/{id}` | material | código, tipo, dados SAP e PIM, fase, fluxo WF_PIM, versões de FT | editores |
@@ -40,6 +40,7 @@ Decisões:
 | `log/{id}` | alteração | entidade, campo, antes, depois, depois-da-aprovação, autor | editores, **só criar** |
 | `meta/owners`, `meta/fieldProfile` | mapas | owner por tarefa; perfil por campo | editores |
 | `counters/project-<ano>` | contador | último número de projeto | editores, só +1 |
+| `audit/{id}` | escrita na base | coleção, id, operação, campos mudados, autor, hora | só a função `pimAudit`; leem só admins |
 
 Todos os documentos de dados levam `_by` (uid) e `_at` (hora do servidor), validados pelas regras.
 
@@ -57,8 +58,8 @@ Storage: `ft/{mpsId}/v{n}-{nome}.pdf`, só PDF até 20 MB, sem substituição ne
 
 - Login com `OAuthProvider('microsoft.com')` e o tenant da Sogrape (`VITE_MS_TENANT_ID`).
 - Verificação de domínio `@sogrape.pt` no cliente (UX) e nas regras (efetiva).
-- Papéis: `admin` (gere utilizadores, elimina pedidos, carrega dados de exemplo fora de prod), `editor` (trabalha os pedidos), `viewer` (só lê), `disabled`.
-- Primeira entrada: o próprio cria `users/{uid}` só como `viewer`. O primeiro admin é promovido com `scripts/grant-admin.mjs`.
+- Papéis: `admin` (gere utilizadores, elimina pedidos, carrega dados de exemplo fora de prod), `editor` (trabalha os pedidos), `viewer` (só lê), `disabled`, `pending` (conta nova, não lê nada).
+- Primeira entrada: o próprio cria `users/{uid}` só como `pending` e vê "A aguardar aprovação" até um admin lhe dar papel. O primeiro admin é promovido com `scripts/grant-admin.mjs`.
 - Storage não lê a base `pim`, por isso o papel é copiado para o custom claim `pimRole` pela função `pimSyncRoleClaim`. O cliente renova o token quando a função assinala `claimsAt`.
 - Perfis (PDM, Dados mestre…) são informativos e servem para atribuir tarefas. A v1 não restringe a edição campo a campo por perfil: qualquer editor pode preencher qualquer campo, como no MVP. Restrição por perfil fica pendente, para decisão do negócio.
 
@@ -82,12 +83,12 @@ Fronteiras: browser ↔ Firebase (regras); Functions ↔ SAP; Functions ↔ mode
 
 | # | Ameaça | Controlo |
 |---|---|---|
-| 1 | Conta externa (outro tenant ou conta pessoal) entra | tenant no login + domínio nas regras + só `microsoft.com` |
+| 1 | Conta externa (outro tenant ou conta pessoal) entra | app Entra single-tenant (a confirmar) + domínio nas regras + só `microsoft.com` + conta nova pendente |
 | 2 | Leitor escreve diretamente na API do Firestore | regras por papel, testadas (`tests/rules`) |
 | 3 | Utilizador promove-se a admin | regra: só admin muda papel, nunca o próprio; criação só como viewer |
-| 4 | Falsificar autoria ou apagar histórico | `_by == auth.uid`, `_at == request.time`, `log` só de criar |
+| 4 | Falsificar autoria ou apagar histórico | `_by == auth.uid`, `_at == request.time`, `log` só de criar, `audit` escrita pelo servidor |
 | 5 | XSS por texto livre (nomes, notas) | `esc()` em toda a interpolação; CSP sem `unsafe-inline` em scripts |
-| 6 | PDF malicioso ou enorme | só `application/pdf`, até 20 MB, abre fora da app (URL assinado) |
+| 6 | PDF malicioso ou enorme | só `application/pdf`, até 20 MB, abre fora da app por URL `blob:` temporário |
 | 7 | Prompt injection no PDF da FT | o modelo só devolve sugestões; `sanitizeValues` filtra campos e tamanhos; aprovação humana obrigatória; sem ferramentas que escrevam |
 | 8 | Abuso das callables (SAP, IA) | login + papel exigidos; `maxInstances`; validação do SKU; App Check (pendente) |
 | 9 | Deploy do PIM altera regras de outras apps do projeto | base, bucket, site e funções próprios |
@@ -109,7 +110,7 @@ As regras são as mesmas em todos os ambientes; só mudam o projeto, o bucket e 
 | # | Objetivo | Feito quando | Estado |
 |---|---|---|---|
 | 1 | Projeto Vite + TS, domínio extraído, Store, login, SAP/IA por adaptador | app arranca em modo local igual ao MVP | feita |
-| 2 | Regras, Functions, testes de regras e unitários | 17 testes de regras, 28 unitários | feita |
+| 2 | Regras, Functions, testes de regras e unitários | 19 testes de regras, 30 unitários | feita |
 | 3 | E2E local e contra emuladores | 6 + 4 E2E verdes | feita |
 | 4 | CI, deploy manual, documentação e validação | CI configurado, relatório de validação | feita |
 | 5 | Adaptador SAP real (leitura) | contrato `docs/sap-contrato.md` implementado | à espera da IT |
